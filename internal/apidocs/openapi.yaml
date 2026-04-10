@@ -1,0 +1,336 @@
+openapi: 3.0.3
+info:
+  title: Wishlist API
+  description: |
+    REST API for managing wishlists and gift items.
+    Authenticated users create wishlists and items. Anyone who knows a wishlist's
+    public token can view it and reserve an item (once, atomically).
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: auth
+  - name: wishlists
+  - name: items
+  - name: public
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: object
+          additionalProperties:
+            type: string
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 72 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            created_at: { type: string, format: date-time }
+
+    WishlistCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        event_date: { type: string, format: date, description: "YYYY-MM-DD" }
+
+    Wishlist:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        event_date: { type: string, format: date, nullable: true }
+        public_token: { type: string }
+        public_url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    WishlistWithItems:
+      allOf:
+        - $ref: '#/components/schemas/Wishlist'
+        - type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/OwnerItem' }
+
+    ItemCreateRequest:
+      type: object
+      required: [title, priority]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        product_url: { type: string, format: uri, maxLength: 2000 }
+        priority: { type: integer, minimum: 1, maximum: 5 }
+
+    OwnerItem:
+      type: object
+      description: Item as seen by the owner — reservation state is hidden.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        product_url: { type: string }
+        priority: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    PublicItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        product_url: { type: string }
+        priority: { type: integer }
+        is_reserved: { type: boolean }
+        reserved_at: { type: string, format: date-time, nullable: true }
+
+    PublicWishlist:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string }
+        event_date: { type: string, format: date, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PublicItem' }
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { description: Validation error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Email already taken, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { description: Invalid credentials }
+
+  /api/v1/wishlists:
+    get:
+      tags: [wishlists]
+      summary: List own wishlists
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Wishlist' }
+    post:
+      tags: [wishlists]
+      summary: Create a wishlist
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WishlistCreateRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wishlist' }
+
+  /api/v1/wishlists/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [wishlists]
+      summary: Get own wishlist with items
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WishlistWithItems' }
+        '404': { description: Not found }
+    put:
+      tags: [wishlists]
+      summary: Update a wishlist
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WishlistCreateRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wishlist' }
+        '404': { description: Not found }
+    delete:
+      tags: [wishlists]
+      summary: Delete a wishlist
+      security: [{ BearerAuth: [] }]
+      responses:
+        '204': { description: No content }
+        '404': { description: Not found }
+
+  /api/v1/wishlists/{id}/items:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [items]
+      summary: Add an item to a wishlist
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemCreateRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnerItem' }
+        '404': { description: Wishlist not found }
+
+  /api/v1/wishlists/{id}/items/{itemID}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+      - in: path
+        name: itemID
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [items]
+      summary: Update an item
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemCreateRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnerItem' }
+        '404': { description: Not found }
+    delete:
+      tags: [items]
+      summary: Delete an item
+      security: [{ BearerAuth: [] }]
+      responses:
+        '204': { description: No content }
+        '404': { description: Not found }
+
+  /api/v1/public/wishlists/{token}:
+    get:
+      tags: [public]
+      summary: Public view of a wishlist by token
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicWishlist' }
+        '404': { description: Not found }
+
+  /api/v1/public/wishlists/{token}/items/{itemID}/reserve:
+    post:
+      tags: [public]
+      summary: Reserve an item by token + item id (no auth)
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+        - in: path
+          name: itemID
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Reserved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicItem' }
+        '404': { description: Wishlist or item not found }
+        '409':
+          description: Item already reserved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
