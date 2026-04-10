@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wishlist</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Wishlist</h1>
+  <nav id="nav"></nav>
+</header>
+
+<main id="app"></main>
+
+<template id="tpl-auth">
+  <section class="card">
+    <h2>Sign in</h2>
+    <form id="login-form">
+      <label>Email <input type="email" name="email" required></label>
+      <label>Password <input type="password" name="password" minlength="8" required></label>
+      <button type="submit">Log in</button>
+    </form>
+    <h2>Create account</h2>
+    <form id="register-form">
+      <label>Email <input type="email" name="email" required></label>
+      <label>Password (min 8) <input type="password" name="password" minlength="8" required></label>
+      <button type="submit">Register</button>
+    </form>
+  </section>
+</template>
+
+<template id="tpl-dashboard">
+  <section class="card">
+    <h2>Your wishlists</h2>
+    <form id="create-wishlist">
+      <label>Title <input name="title" required maxlength="200"></label>
+      <label>Description <input name="description" maxlength="2000"></label>
+      <label>Event date <input type="date" name="event_date"></label>
+      <button type="submit">Create wishlist</button>
+    </form>
+    <ul id="wishlists"></ul>
+  </section>
+</template>
+
+<template id="tpl-wishlist">
+  <section class="card">
+    <a href="#/" class="back">← Back</a>
+    <h2 id="w-title"></h2>
+    <p id="w-desc"></p>
+    <p id="w-date"></p>
+    <p>Share: <a id="w-link" target="_blank"></a></p>
+    <h3>Items</h3>
+    <form id="create-item">
+      <label>Title <input name="title" required></label>
+      <label>Description <input name="description"></label>
+      <label>Product URL <input name="product_url" type="url"></label>
+      <label>Priority
+        <select name="priority">
+          <option value="1">1 — nice to have</option>
+          <option value="2">2</option>
+          <option value="3" selected>3 — default</option>
+          <option value="4">4</option>
+          <option value="5">5 — dream gift</option>
+        </select>
+      </label>
+      <button type="submit">Add item</button>
+    </form>
+    <ul id="items"></ul>
+    <button id="delete-wishlist" class="danger">Delete wishlist</button>
+  </section>
+</template>
+
+<template id="tpl-public">
+  <section class="card">
+    <h2 id="p-title"></h2>
+    <p id="p-desc"></p>
+    <p id="p-date"></p>
+    <ul id="p-items"></ul>
+  </section>
+</template>
+
+<script src="/app.js"></script>
+</body>
+</html>
